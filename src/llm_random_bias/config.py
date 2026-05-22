@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     max_tokens: int = 5
 
     # --- Concurrency / rate limiting ---
-    concurrency: int = 20
+    concurrency: int = 5
     batch_size: int = 500
 
     # --- Dataset paths ---
