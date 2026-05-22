@@ -29,13 +29,14 @@ class Settings(BaseSettings):
 
     # --- Experiment parameters ---
     model_snapshot: str = "gpt-4.1-2025-04-14"
+    reasoning_effort: str | None = None  # Python None for models that don't support reasoning
     total_requests: int = 10_000
     temperature: float = 1.0
-    max_tokens: int = 5
+    max_output_tokens: int = 16
 
     # --- Concurrency / rate limiting ---
     concurrency: int = 5
-    batch_size: int = 500
+    batch_size: int = 100
 
     # --- Dataset paths ---
     raw_csv_path: Path = DATA_DIR / "raw" / "chatgpt_random_results.csv"

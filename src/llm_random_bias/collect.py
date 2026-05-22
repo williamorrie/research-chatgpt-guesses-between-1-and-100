@@ -1,9 +1,9 @@
 """Stage 1 — async data collection.
 
-Queries the OpenAI API `TOTAL_REQUESTS` times, throttled by a semaphore and
-guarded by exponential-backoff retry. Results are appended to the raw CSV per
-batch so a crash never loses more than one in-flight batch. Every run also
-writes an audit log (`collection.log`) next to the dataset.
+Queries the OpenAI Responses API `TOTAL_REQUESTS` times, throttled by a
+semaphore and guarded by exponential-backoff retry. Results are appended to the
+raw CSV per batch so a crash never loses more than one in-flight batch. Every run
+also writes an audit log (`collection.log`) next to the dataset.
 
 Run with:  uv run python -m llm_random_bias.collect
 """
@@ -24,7 +24,6 @@ from openai import (
     InternalServerError,
     RateLimitError,
 )
-from openai.types.chat import ChatCompletionMessageParam
 from tenacity import (
     before_sleep_log,
     retry,
@@ -70,18 +69,26 @@ _FIRST_INT = re.compile(r"\d+")
     before_sleep=before_sleep_log(logger, logging.WARNING),
 )
 async def _request_number(client: AsyncOpenAI, request_id: str) -> str:
-    """Make a single API call and return the model's verbatim text response."""
-    messages: list[ChatCompletionMessageParam] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": USER_PROMPT.format(request_id=request_id)},
-    ]
-    response = await client.chat.completions.create(
+    """Make a single Responses API call and return the model's text output.
+
+    The model is run with `reasoning.effort` (default `none`) so a reasoning-
+    class model emits a direct answer with ~0 reasoning tokens — we measure the
+    raw output distribution, not a deliberation strategy (see SDD §2.1).
+    """
+    response = await client.responses.create(
         model=settings.model_snapshot,
-        messages=messages,
+        instructions=SYSTEM_PROMPT,
+        input=USER_PROMPT.format(request_id=request_id),
+        reasoning={"effort": settings.reasoning_effort} if settings.reasoning_effort else None,
         temperature=settings.temperature,
-        max_tokens=settings.max_tokens,
+        max_output_tokens=settings.max_output_tokens,
     )
-    return response.choices[0].message.content or ""
+    if response.status == "incomplete":
+        logger.warning(
+            "incomplete response (request %s) — consider raising MAX_OUTPUT_TOKENS",
+            request_id,
+        )
+    return response.output_text or ""
 
 
 def _parse(raw: str) -> tuple[int | None, str]:
@@ -148,8 +155,9 @@ async def _run() -> None:
 
     total = settings.total_requests
     logger.info(
-        "run start: model=%s total=%d temperature=%s concurrency=%d batch_size=%d",
+        "run start: model=%s effort=%s total=%d temperature=%s concurrency=%d batch_size=%d",
         settings.model_snapshot,
+        settings.reasoning_effort,
         total,
         settings.temperature,
         settings.concurrency,
@@ -182,10 +190,12 @@ async def _run() -> None:
 
     metadata = {
         "run_completed_utc": datetime.now(UTC).isoformat(),
+        "api": "responses",
         "model_snapshot": settings.model_snapshot,
+        "reasoning_effort": settings.reasoning_effort,
         "total_requests": total,
         "temperature": settings.temperature,
-        "max_tokens": settings.max_tokens,
+        "max_output_tokens": settings.max_output_tokens,
         "concurrency": settings.concurrency,
         "batch_size": settings.batch_size,
         "system_prompt": SYSTEM_PROMPT,
