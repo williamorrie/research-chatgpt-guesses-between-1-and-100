@@ -50,7 +50,5 @@ def test_build_metrics_sample_size():
 def test_obs_vs_expected_flags_overpicked_number():
     """37 carrying most of the mass must show an over/expected ratio above 1."""
     counts = pd.Series({37: 500, 1: 5})
-    ratio = next(
-        r["value"] for r in build_metrics(counts) if r["metric"] == "obs_vs_expected_37"
-    )
+    ratio = next(r["value"] for r in build_metrics(counts) if r["metric"] == "obs_vs_expected_37")
     assert ratio > 1

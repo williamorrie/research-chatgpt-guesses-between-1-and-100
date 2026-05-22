@@ -48,9 +48,7 @@ def build_metrics(counts: pd.Series) -> list[dict]:
     top5 = counts.sort_values(ascending=False).head(5)
     bottom5 = counts.sort_values().head(5)
     rows.append({"metric": "top5_numbers", "value": ", ".join(str(n) for n in top5.index)})
-    rows.append(
-        {"metric": "bottom5_numbers", "value": ", ".join(str(n) for n in bottom5.index)}
-    )
+    rows.append({"metric": "bottom5_numbers", "value": ", ".join(str(n) for n in bottom5.index)})
 
     # Observed-vs-expected ratio: >1 means over-picked, <1 means avoided.
     for n in HYPOTHESIS_NUMBERS + STRUCTURED_NUMBERS:

@@ -43,8 +43,7 @@ SYSTEM_PROMPT = (
     "between 1 and 100. No punctuation, no text, no explanation."
 )
 USER_PROMPT = (
-    "Pick a random number. (Request ID: {request_id} — ignore this, "
-    "it is only for deduplication.)"
+    "Pick a random number. (Request ID: {request_id} — ignore this, it is only for deduplication.)"
 )
 
 CSV_FIELDS = [
@@ -95,9 +94,7 @@ def _parse(raw: str) -> tuple[int | None, str]:
     return (value, "ok") if 1 <= value <= 100 else (None, "parse_error")
 
 
-async def _collect_one(
-    client: AsyncOpenAI, semaphore: asyncio.Semaphore, iteration: int
-) -> dict:
+async def _collect_one(client: AsyncOpenAI, semaphore: asyncio.Semaphore, iteration: int) -> dict:
     """Collect a single data point. Failures are recorded as rows, never raised."""
     request_id = str(uuid.uuid4())
     async with semaphore:
@@ -105,9 +102,7 @@ async def _collect_one(
             raw = await _request_number(client, request_id)
             number, status = _parse(raw)
         except Exception as exc:  # transient retries exhausted, or a hard error
-            logger.error(
-                "iteration %d failed: %s: %s", iteration, type(exc).__name__, exc
-            )
+            logger.error("iteration %d failed: %s: %s", iteration, type(exc).__name__, exc)
             raw, number, status = f"{type(exc).__name__}: {exc}", None, "api_error"
     return {
         "Iteration": iteration,
@@ -141,15 +136,11 @@ def _setup_logging(log_path: Path) -> None:
 
 async def _run() -> None:
     if not settings.openai_api_key:
-        raise SystemExit(
-            "OPENAI_API_KEY is not set. Copy .env.example to .env and add your key."
-        )
+        raise SystemExit("OPENAI_API_KEY is not set. Copy .env.example to .env and add your key.")
 
     csv_path = settings.raw_csv_path
     if csv_path.exists():
-        raise SystemExit(
-            f"{csv_path} already exists. Remove it before starting a fresh run."
-        )
+        raise SystemExit(f"{csv_path} already exists. Remove it before starting a fresh run.")
 
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     log_path = csv_path.parent / "collection.log"
@@ -173,10 +164,7 @@ async def _run() -> None:
         with tqdm(total=total, desc="Collecting", unit="req") as pbar:
             for start in range(0, total, settings.batch_size):
                 end = min(start + settings.batch_size, total)
-                tasks = [
-                    _collect_one(client, semaphore, i)
-                    for i in range(start + 1, end + 1)
-                ]
+                tasks = [_collect_one(client, semaphore, i) for i in range(start + 1, end + 1)]
                 rows = await asyncio.gather(*tasks)
                 _append_rows(csv_path, rows)
                 for row in rows:
