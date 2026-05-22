@@ -1,0 +1,17 @@
+# Environments
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets — never commit
+.env
+
+# Editor
+.idea/
+.vscode/
+.DS_Store
