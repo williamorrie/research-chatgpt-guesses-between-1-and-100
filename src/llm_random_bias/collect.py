@@ -2,7 +2,8 @@
 
 Queries the OpenAI API `TOTAL_REQUESTS` times, throttled by a semaphore and
 guarded by exponential-backoff retry. Results are appended to the raw CSV per
-batch so a crash never loses more than one in-flight batch.
+batch so a crash never loses more than one in-flight batch. Every run also
+writes an audit log (`collection.log`) next to the dataset.
 
 Run with:  uv run python -m llm_random_bias.collect
 """
@@ -10,6 +11,7 @@ Run with:  uv run python -m llm_random_bias.collect
 import asyncio
 import csv
 import json
+import logging
 import re
 import uuid
 from datetime import UTC, datetime
@@ -22,7 +24,9 @@ from openai import (
     InternalServerError,
     RateLimitError,
 )
+from openai.types.chat import ChatCompletionMessageParam
 from tenacity import (
+    before_sleep_log,
     retry,
     retry_if_exception_type,
     stop_after_attempt,
@@ -31,6 +35,8 @@ from tenacity import (
 from tqdm import tqdm
 
 from llm_random_bias.config import settings
+
+logger = logging.getLogger("llm_random_bias.collect")
 
 SYSTEM_PROMPT = (
     "You are a random number generator. Output ONLY a single integer "
@@ -62,15 +68,17 @@ _FIRST_INT = re.compile(r"\d+")
     wait=wait_exponential_jitter(initial=1, max=30),
     stop=stop_after_attempt(6),
     reraise=True,
+    before_sleep=before_sleep_log(logger, logging.WARNING),
 )
 async def _request_number(client: AsyncOpenAI, request_id: str) -> str:
     """Make a single API call and return the model's verbatim text response."""
+    messages: list[ChatCompletionMessageParam] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": USER_PROMPT.format(request_id=request_id)},
+    ]
     response = await client.chat.completions.create(
         model=settings.model_snapshot,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": USER_PROMPT.format(request_id=request_id)},
-        ],
+        messages=messages,
         temperature=settings.temperature,
         max_tokens=settings.max_tokens,
     )
@@ -97,6 +105,9 @@ async def _collect_one(
             raw = await _request_number(client, request_id)
             number, status = _parse(raw)
         except Exception as exc:  # transient retries exhausted, or a hard error
+            logger.error(
+                "iteration %d failed: %s: %s", iteration, type(exc).__name__, exc
+            )
             raw, number, status = f"{type(exc).__name__}: {exc}", None, "api_error"
     return {
         "Iteration": iteration,
@@ -120,6 +131,14 @@ def _append_rows(path: Path, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+def _setup_logging(log_path: Path) -> None:
+    """Attach a fresh file handler so each run has a self-contained audit log."""
+    handler = logging.FileHandler(log_path, mode="w", encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+
+
 async def _run() -> None:
     if not settings.openai_api_key:
         raise SystemExit(
@@ -132,9 +151,22 @@ async def _run() -> None:
             f"{csv_path} already exists. Remove it before starting a fresh run."
         )
 
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path = csv_path.parent / "collection.log"
+    _setup_logging(log_path)
+
+    total = settings.total_requests
+    logger.info(
+        "run start: model=%s total=%d temperature=%s concurrency=%d batch_size=%d",
+        settings.model_snapshot,
+        total,
+        settings.temperature,
+        settings.concurrency,
+        settings.batch_size,
+    )
+
     client = AsyncOpenAI(api_key=settings.openai_api_key)
     semaphore = asyncio.Semaphore(settings.concurrency)
-    total = settings.total_requests
     status_counts: dict[str, int] = {}
 
     try:
@@ -150,6 +182,13 @@ async def _run() -> None:
                 for row in rows:
                     status_counts[row["Status"]] = status_counts.get(row["Status"], 0) + 1
                 pbar.update(len(rows))
+                batch_no = start // settings.batch_size + 1
+                logger.info(
+                    "batch %d done (%d rows); cumulative status=%s",
+                    batch_no,
+                    len(rows),
+                    status_counts,
+                )
     finally:
         await client.close()
 
@@ -169,9 +208,11 @@ async def _run() -> None:
     meta_path = csv_path.parent / "run_metadata.json"
     meta_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
+    logger.info("run complete: %d requests; status=%s", total, status_counts)
     print(f"\nDone. {total} requests -> {csv_path}")
     print(f"Status counts: {status_counts}")
     print(f"Provenance written to {meta_path}")
+    print(f"Audit log: {log_path}")
 
 
 def main() -> None:

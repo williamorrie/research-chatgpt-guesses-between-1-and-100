@@ -24,6 +24,9 @@ def chi_square_uniform(counts: pd.Series) -> tuple[float, float]:
     """Chi-square goodness-of-fit of `counts` against a uniform [1,100] dist."""
     counts = counts.reindex(NUMBERS, fill_value=0)
     total = float(counts.sum())
+    if total == 0:
+        # No observations — chisquare on an all-zero vector yields nan.
+        return 0.0, 1.0
     expected = [total / 100] * 100
     result = chisquare(f_obs=counts.to_numpy(), f_exp=expected)
     return float(result.statistic), float(result.pvalue)
