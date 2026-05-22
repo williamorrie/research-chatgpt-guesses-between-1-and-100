@@ -5,7 +5,7 @@ remarkably predictable — answers cluster on 37 and 73, on "messy" numbers, and
 on memes like 42, while round numbers are quietly avoided. A true random
 generator would instead produce a flat, **uniform** distribution.
 
-**This project asks `gpt-4o-mini` the same question 10,000 times** and
+**This project asks `gpt-4.1` the same question 10,000 times** and
 characterizes the distribution it produces, measured against a uniform baseline.
 Does an LLM — trained on human text — behave like a fair die, or does it inherit
 the lumpy human pattern?
@@ -60,9 +60,9 @@ uv run python -m llm_random_bias.collect
 # then run clean / transform / stats as in Path 1
 ```
 
-**Cost & runtime:** ~10,000 short calls to `gpt-4o-mini` cost well under
-US$1 and finish in a few minutes at the default concurrency. The collector
-refuses to overwrite an existing raw CSV — delete it first to re-collect.
+**Cost & runtime:** ~10,000 short calls to `gpt-4.1` cost roughly US$2 and
+finish in a few minutes at the default concurrency. The collector refuses to
+overwrite an existing raw CSV — delete it first to re-collect.
 
 ## Visualization
 

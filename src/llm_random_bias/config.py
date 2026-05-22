@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
 
     # --- Experiment parameters ---
-    model_snapshot: str = "gpt-4o-mini-2024-07-18"
+    model_snapshot: str = "gpt-4.1-2025-04-14"
     total_requests: int = 10_000
     temperature: float = 1.0
     max_tokens: int = 5

@@ -80,16 +80,21 @@ run as a one-off script. That imposes requirements beyond "make it work":
 
 ### **2.1 The Model**
 
-To keep the experiment cost-effective and execution time low, we exclusively use
-OpenAI's fast-tier model:
+The experiment requires control over the sampling `temperature` (see §2.3) —
+the variance it produces is the entire point of the test. OpenAI's reasoning
+models (o-series, GPT-5 "thinking") do not expose `temperature`, so they are
+unsuitable here. We therefore use a current, **non-reasoning** model:
 
-* **OpenAI:** `gpt-4o-mini`
+* **OpenAI:** `gpt-4.1`
+
+This keeps latency and cost low while remaining a contemporary model, so the
+finding describes the AI people use today rather than a legacy system.
 
 **Reproducibility note:** OpenAI rotates the model behind a bare alias like
-`gpt-4o-mini` over time. For a research artifact we **pin a dated snapshot**
-(e.g. `gpt-4o-mini-2024-07-18`) in configuration and record the exact string in
-every CSV row (`Model` column). If the snapshot is later retired, the dataset
-still documents precisely what produced it.
+`gpt-4.1` over time. For a research artifact we **pin a dated snapshot**
+(`gpt-4.1-2025-04-14`) in configuration and record the exact string in every CSV
+row (`Model` column). If the snapshot is later retired, the dataset still
+documents precisely what produced it.
 
 ### **2.2 Prompt Engineering (The Constraints)**
 
@@ -251,7 +256,7 @@ triggers `HTTP 429: Too Many Requests`.
 * **Crash-safe appends:** results are appended to the raw CSV per batch. A crash
   at request 9,999 still leaves earlier batches durable.
 * **Cost & runtime estimate:** documented in `README.md` — ~10,000 short calls
-  cost well under US$1 and finish in a few minutes.
+  cost roughly US$2 and finish in a few minutes.
 
 ### **3.6 Data Structure & Provenance**
 
@@ -263,7 +268,7 @@ no data is lost on a crash.
 | Column | Type | Description |
 | --- | --- | --- |
 | `Iteration` | int | 1-based request index. |
-| `Model` | str | Exact model snapshot string used (e.g. `gpt-4o-mini-2024-07-18`). |
+| `Model` | str | Exact model snapshot string used (e.g. `gpt-4.1-2025-04-14`). |
 | `Timestamp` | ISO 8601 | UTC time the response was received. |
 | `UUID_Used` | str | The `uuid4` injected into the prompt. |
 | `Number_Chosen` | int / null | Parsed integer, or null if unparseable (re-derived in cleaning). |
@@ -379,7 +384,7 @@ self-contained:
 
 Documented openly because this repo is meant to be cited.
 
-* **Single model, single provider.** Results describe `gpt-4o-mini` only and do
+* **Single model, single provider.** Results describe `gpt-4.1` only and do
   not generalize to other models or providers. A multi-model follow-up is a
   natural extension.
 * **Model snapshot drift.** A pinned snapshot may be retired by OpenAI; the
