@@ -1,13 +1,25 @@
 # ChatGPT Guesses Between 1 and 100
 
-Do Large Language Models inherit human random-number bias?
+Ask a person to "pick a random number between 1 and 100" and they are
+remarkably predictable — answers cluster on 37 and 73, on "messy" numbers, and
+on memes like 42, while round numbers are quietly avoided. A true random
+generator would instead produce a flat, **uniform** distribution.
 
-Humans are famously bad at picking random numbers — when asked for a number
-between 1 and 100 they cluster around 37, 73, and "messy" numbers, and avoid
-round ones. This project asks `gpt-4o-mini` the same question **10,000 times**
-and compares the resulting distribution against ~200,000 human responses.
+**This project asks `gpt-4o-mini` the same question 10,000 times** and
+characterizes the distribution it produces, measured against a uniform baseline.
+Does an LLM — trained on human text — behave like a fair die, or does it inherit
+the lumpy human pattern?
 
 Full design and methodology: [`docs/LLM Random Bias Experiment SDD.md`](docs/LLM%20Random%20Bias%20Experiment%20SDD.md).
+
+## Inspiration
+
+This experiment is an LLM-focused follow-up to two well-known explorations of
+*human* number-picking bias. No data from either is used here — they motivated
+the question:
+
+- r/dataisbeautiful — ["[OC] I asked 100 people to pick a number between 1 and 100"](https://www.reddit.com/r/dataisbeautiful/comments/iiafkd/oc_i_asked_100_people_to_pick_a_number_between/)
+- Veritasium — [video on why humans are bad at picking random numbers](https://www.youtube.com/watch?v=d6iQrh2TK98)
 
 ## The pipeline
 
@@ -18,7 +30,7 @@ committed CSV, so any stage can be re-run on its own.
 | --- | --- | --- |
 | Collect | `llm_random_bias.collect` | `data/raw/chatgpt_random_results.csv` |
 | Clean | `llm_random_bias.clean` | `data/processed/chatgpt_random_clean.csv` |
-| Transform | `llm_random_bias.transform` | `data/processed/distribution_long.csv` (BI-ready) |
+| Transform | `llm_random_bias.transform` | `data/processed/distribution.csv` |
 | Stats | `llm_random_bias.stats` | `data/processed/stats_summary.csv` |
 
 ## Setup
@@ -54,8 +66,8 @@ refuses to overwrite an existing raw CSV — delete it first to re-collect.
 
 ## Visualization
 
-Charts are built in **Exmergo Viz** (a BI tool) directly from
-`data/processed/distribution_long.csv`. The reproducible artifacts live in
+The distribution bar chart is built in **Exmergo Viz** (a BI tool) directly from
+`data/processed/distribution.csv`. The reproducible artifacts live in
 [`docs/viz/`](docs/viz/): the chart specification ([`chart_spec.md`](docs/viz/chart_spec.md))
 and screenshots. No Python plotting code is used — all *data* work is Python;
 the BI tool is purely a rendering layer.
@@ -73,5 +85,4 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). The human baseline data carries its own
-attribution terms; see [`data/external/README.md`](data/external/README.md).
+MIT — see [`LICENSE`](LICENSE).

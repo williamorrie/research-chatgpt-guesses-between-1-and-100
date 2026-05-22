@@ -41,9 +41,8 @@ class Settings(BaseSettings):
     raw_csv_path: Path = DATA_DIR / "raw" / "chatgpt_random_results.csv"
     clean_csv_path: Path = DATA_DIR / "processed" / "chatgpt_random_clean.csv"
     rejected_csv_path: Path = DATA_DIR / "processed" / "rejected_rows.csv"
-    long_csv_path: Path = DATA_DIR / "processed" / "distribution_long.csv"
+    distribution_csv_path: Path = DATA_DIR / "processed" / "distribution.csv"
     stats_csv_path: Path = DATA_DIR / "processed" / "stats_summary.csv"
-    human_csv_path: Path = DATA_DIR / "external" / "veritasium_human_data.csv"
 
 
 settings = Settings()
