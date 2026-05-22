@@ -1,0 +1,13 @@
+metric,value
+sample_size,10000
+chi2_vs_uniform,15604.02
+p_value_vs_uniform,0.0
+top5_numbers,"47, 57, 72, 37, 42"
+bottom5_numbers,"1, 90, 80, 70, 60"
+obs_vs_expected_37,4.04
+obs_vs_expected_73,3.43
+obs_vs_expected_42,4.01
+obs_vs_expected_69,0.29
+obs_vs_expected_10,0.01
+obs_vs_expected_50,0.0
+obs_vs_expected_90,0.0

@@ -1,0 +1,17 @@
+{
+  "run_completed_utc": "2026-05-22T12:43:46.685525+00:00",
+  "api": "responses",
+  "model_snapshot": "gpt-4.1-2025-04-14",
+  "reasoning_effort": null,
+  "total_requests": 10000,
+  "temperature": 1.0,
+  "max_output_tokens": 16,
+  "concurrency": 5,
+  "batch_size": 100,
+  "system_prompt": "You are a random number generator. Output ONLY a single integer between 1 and 100. No punctuation, no text, no explanation.",
+  "user_prompt_template": "Pick a random number. (Request ID: {request_id} \u2014 ignore this, it is only for deduplication.)",
+  "status_counts": {
+    "ok": 10000
+  },
+  "output_csv": "/Users/marcociavarella/Projects/not-foundational/chatpgt-guesses-between-1-and-100/data/raw/chatgpt_random_results.csv"
+}
