@@ -21,6 +21,93 @@ the question:
 - r/dataisbeautiful — ["[OC] I asked 100 people to pick a number between 1 and 100"](https://www.reddit.com/r/dataisbeautiful/comments/iiafkd/oc_i_asked_100_people_to_pick_a_number_between/)
 - Veritasium — [video on why humans are bad at picking random numbers](https://www.youtube.com/watch?v=d6iQrh2TK98)
 
+## Methodology
+
+Full experimental design is in the
+[SDD](docs/LLM%20Random%20Bias%20Experiment%20SDD.md); the essentials:
+
+- **Model.** `gpt-4.1` (OpenAI), called via the Responses API. It is a
+  *non-reasoning* model — it emits a direct answer rather than deliberating — so
+  we measure its raw output distribution, not a reasoning strategy. The exact
+  model string is recorded in every raw-CSV row (`Model` column) and in
+  `data/raw/run_metadata.json`, so the dataset is self-describing.
+- **Sample size.** N = 10,000 independent calls — enough for a chi-square
+  goodness-of-fit test and per-number proportions stable to ~±0.5 pp.
+- **Prompt.** A fixed system prompt instructs the model to output only one
+  integer between 1 and 100; the user prompt requests the number and carries a
+  unique `uuid4`. (The UUID is request-tracing hygiene, *not* cache-busting — at
+  temperature 1.0 every call samples independently regardless.)
+- **Sampling.** `temperature = 1.0`, so the model exercises its full sampling
+  distribution. This is the experiment: at low temperature it would just repeat
+  one number.
+- **Baseline.** The result is compared against a **uniform** distribution — what
+  a fair generator would produce — not against human data (see *Assumptions*).
+- **Pipeline.** Four stages — `collect → clean → transform → stats`, detailed
+  below. Cleaning validates every answer is an integer in [1, 100] and reports
+  the rejection rate.
+
+### Assumptions & Limitations
+
+This is an illustrative probe, not a definitive study. Key caveats — see the
+[SDD's Limitations section](docs/LLM%20Random%20Bias%20Experiment%20SDD.md) for
+the formal treatment:
+
+- **Single model.** Results describe `gpt-4.1` only and do not generalize to
+  other models or providers.
+- **"Randomness" is a sampling artifact.** The model is not a random number
+  generator; it samples a learned token distribution. We characterize that
+  distribution — we do not claim the model is *trying* to be random.
+- **Prompt- and temperature-dependent.** A different prompt wording or sampling
+  temperature could shift the distribution. Both are fixed and documented.
+- **Not "ChatGPT the product."** This tests a model through the API at a fixed
+  temperature — not the consumer ChatGPT app, which adds routing, tools, and a
+  system prompt outside our control.
+
+## Results
+
+**gpt-4.1 is emphatically not a uniform random generator.** A chi-square
+goodness-of-fit test against a uniform distribution (N = 10,000, df = 99) returns
+**χ² = 15,604, p ≈ 0** — the deviation is so large it underflows any
+significance threshold. Asked for a random number, the model produces a lumpy,
+distinctly human-shaped distribution.
+
+### It reproduced the classic human spikes
+
+| Number | Picked vs. uniform chance | Human reputation |
+| --- | --- | --- |
+| 37 | **4.0×** | "the most random number" |
+| 42 | **4.0×** | *Hitchhiker's Guide* meme |
+| 73 | **3.4×** | the other well-known spike |
+
+The five most-picked numbers overall — `47, 57, 72, 37, 42` — lean heavily on
+numbers ending in 7 (three of the five), the same "messy number" pull seen in
+humans.
+
+### It avoids round numbers even harder than humans
+
+Four of the five least-picked numbers are multiples of 10 (`90, 80, 70, 60`; the
+fifth is the boundary value `1`). **50 and 90 were picked exactly zero times in
+10,000 calls**, and 10 only about once. Humans avoid round numbers — gpt-4.1
+essentially refuses them.
+
+### The exception: 69
+
+One number breaks the human pattern. 69 is a meme number humans *over*-pick — but
+gpt-4.1 **under**-picks it (0.29× expected: ~29 occurrences against ~100). The
+model inherited the "smart" meme (42) and not the crude one — human bias filtered
+through alignment. It is the most interesting wrinkle in the dataset: the model's
+bias is not a raw copy of human bias but a *moderated* version of it.
+
+### Takeaway
+
+The hypothesis holds. An LLM trained on human text, asked to be random,
+reproduces human random-number bias — the pull toward 37 and 73, the meme spike
+at 42, the aversion to round numbers — with one alignment-shaped exception. The
+interactive [distribution chart](https://viz.exmergo.com/share/978cf176-7996-4436-92e4-61905c0cb3c8)
+shows the full 1–100 shape.
+
+*All figures from [`data/processed/stats_summary.csv`](data/processed/stats_summary.csv).*
+
 ## The pipeline
 
 `collect → clean → transform → stats`. Each stage reads the previous stage's
