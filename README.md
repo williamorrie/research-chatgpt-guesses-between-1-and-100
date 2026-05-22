@@ -66,11 +66,8 @@ overwrite an existing raw CSV — delete it first to re-collect.
 
 ## Visualization
 
-The distribution bar chart is built in **Exmergo Viz** (a BI tool) directly from
-`data/processed/distribution.csv`. The reproducible artifacts live in
-[`docs/viz/`](docs/viz/): the chart specification ([`chart_spec.md`](docs/viz/chart_spec.md))
-and screenshots. No Python plotting code is used — all *data* work is Python;
-the BI tool is purely a rendering layer.
+The distribution bar chart is built in **Exmergo Viz** (our AI dashboard agent) directly from
+`data/processed/distribution.csv`. The fully interactive data viz can be viewed [here](https://viz.exmergo.com/share/978cf176-7996-4436-92e4-61905c0cb3c8).
 
 ## Development
 
