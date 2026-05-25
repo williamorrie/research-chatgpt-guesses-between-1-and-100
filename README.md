@@ -1,10 +1,10 @@
 # GPT Guesses Between 1 and 100
 
-<img width="1372" height="731" alt="Exmergo Viz - I aksed GPT to pick a random number between 1 and 100 (sample 10k)" src="https://github.com/user-attachments/assets/0d51eb37-fdd9-4f8b-87c8-db44c551818e" />
+<img width="1372" height="731" alt="Exmergo Viz - I asked GPT to pick a random number between 1 and 100 (sample 10k)" src="https://github.com/user-attachments/assets/0d51eb37-fdd9-4f8b-87c8-db44c551818e" />
 
 
 An interesting thing about humans is that they are not good random number generators.  
-If you ask a person to "pick a random number between 1 and 100" and they are
+If you ask a person to "pick a random number between 1 and 100", they are
 remarkably predictable. Answers cluster on 37 and 73, on "messy" numbers, and
 on memes like 42 and 69, while round numbers are quietly avoided. A true random
 generator would instead produce a flat, **uniform** distribution.
