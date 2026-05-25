@@ -1,6 +1,6 @@
-# ChatGPT Guesses Between 1 and 100
+# GPT Guesses Between 1 and 100
 
-<img width="1367" height="726" alt="Exmergo Viz - I aksed GPT to pick a random number between 1 and 100" src="https://github.com/user-attachments/assets/fb4f8543-fb9f-4d6a-a994-503ecafef9ab" />
+<img width="1372" height="731" alt="Exmergo Viz - I aksed GPT to pick a random number between 1 and 100 (sample 10k)" src="https://github.com/user-attachments/assets/0d51eb37-fdd9-4f8b-87c8-db44c551818e" />
 
 
 Ask a person to "pick a random number between 1 and 100" and they are
