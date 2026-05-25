@@ -3,7 +3,7 @@
 <img width="1372" height="731" alt="Exmergo Viz - I aksed GPT to pick a random number between 1 and 100 (sample 10k)" src="https://github.com/user-attachments/assets/0d51eb37-fdd9-4f8b-87c8-db44c551818e" />
 
 
-An interesting thing about humans is that they are not good random number generators.
+An interesting thing about humans is that they are not good random number generators.  
 If you ask a person to "pick a random number between 1 and 100" and they are
 remarkably predictable. Answers cluster on 37 and 73, on "messy" numbers, and
 on memes like 42 and 69, while round numbers are quietly avoided. A true random
@@ -18,12 +18,10 @@ Full design and methodology: [`docs/LLM Random Bias Experiment SDD.md`](docs/LLM
 
 ## Inspiration
 
-This experiment is an LLM-focused follow-up to two well-known explorations of
-*human* number-picking bias. No data from either is used here — they motivated
-the question:
+This experiment is an LLM-focused follow-up to two well-known explorations of *human* number-picking bias.
 
 - r/dataisbeautiful — ["[OC] I asked 100 people to pick a number between 1 and 100"](https://www.reddit.com/r/dataisbeautiful/comments/iiafkd/oc_i_asked_100_people_to_pick_a_number_between/)
-- Veritasium — [video on why humans are bad at picking random numbers](https://www.youtube.com/watch?v=d6iQrh2TK98)
+- Veritasium — [Why is this number everywhere?](https://www.youtube.com/watch?v=d6iQrh2TK98)
 
 ## Methodology
 
