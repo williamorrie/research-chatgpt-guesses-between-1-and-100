@@ -104,7 +104,7 @@ bias is not a raw copy of human bias but a *moderated* version of it.
 The hypothesis holds. An LLM trained on human text, asked to be random,
 reproduces human random-number bias: the pull toward 37 and 73, the meme spike
 at 42, the aversion to round numbers — with one guardrail-likely exception. The
-interactive [distribution chart](https://viz.exmergo.com/share/978cf176-7996-4436-92e4-61905c0cb3c8)
+interactive [distribution chart](https://viz.exmergo.com/share/eea2a7b6-82d4-4333-8853-e909d9dabd49)
 shows the full 1–100 shape.
 
 *All figures from [`data/processed/stats_summary.csv`](data/processed/stats_summary.csv).*
@@ -155,7 +155,7 @@ overwrite an existing raw CSV — delete it first to re-collect.
 ## Visualization
 
 The distribution bar chart is built in **Exmergo Viz** (our AI dashboard agent) directly from
-`data/processed/distribution.csv`. The fully interactive data viz can be viewed [here](https://viz.exmergo.com/share/978cf176-7996-4436-92e4-61905c0cb3c8).
+`data/processed/distribution.csv`. The fully interactive data viz can be viewed [here](https://viz.exmergo.com/share/eea2a7b6-82d4-4333-8853-e909d9dabd49).
 
 ## Development
 
