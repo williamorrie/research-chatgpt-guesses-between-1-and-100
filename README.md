@@ -3,14 +3,15 @@
 <img width="1372" height="731" alt="Exmergo Viz - I aksed GPT to pick a random number between 1 and 100 (sample 10k)" src="https://github.com/user-attachments/assets/0d51eb37-fdd9-4f8b-87c8-db44c551818e" />
 
 
-Ask a person to "pick a random number between 1 and 100" and they are
-remarkably predictable — answers cluster on 37 and 73, on "messy" numbers, and
-on memes like 42, while round numbers are quietly avoided. A true random
+An interesting thing about humans is that they are not good random number generators.
+If you ask a person to "pick a random number between 1 and 100" and they are
+remarkably predictable. Answers cluster on 37 and 73, on "messy" numbers, and
+on memes like 42 and 69, while round numbers are quietly avoided. A true random
 generator would instead produce a flat, **uniform** distribution.
 
 **This project asks `gpt-4.1` the same question 10,000 times** and
 characterizes the distribution it produces, measured against a uniform baseline.
-Does an LLM — trained on human text — behave like a fair die, or does it inherit
+Does an LLM, which is trained on human text, behave like a fair die, or does it inherit
 the lumpy human pattern?
 
 Full design and methodology: [`docs/LLM Random Bias Experiment SDD.md`](docs/LLM%20Random%20Bias%20Experiment%20SDD.md).
@@ -30,19 +31,19 @@ Full experimental design is in the
 [SDD](docs/LLM%20Random%20Bias%20Experiment%20SDD.md); the essentials:
 
 - **Model.** `gpt-4.1` (OpenAI), called via the Responses API. It is a
-  *non-reasoning* model — it emits a direct answer rather than deliberating — so
-  we measure its raw output distribution, not a reasoning strategy. The exact
+  *non-reasoning* model. It emits a direct answer rather than deliberating; what we're measuring is
+  its raw output distribution, not a reasoning strategy. The exact
   model string is recorded in every raw-CSV row (`Model` column) and in
   `data/raw/run_metadata.json`, so the dataset is self-describing.
 - **Sample size.** N = 10,000 independent calls — enough for a chi-square
   goodness-of-fit test and per-number proportions stable to ~±0.5 pp.
-- **Prompt.** A fixed system prompt instructs the model to output only one
-  integer between 1 and 100; the user prompt requests the number and carries a
-  unique `uuid4`. (The UUID is request-tracing hygiene, *not* cache-busting — at
-  temperature 1.0 every call samples independently regardless.)
 - **Sampling.** `temperature = 1.0`, so the model exercises its full sampling
   distribution. This is the experiment: at low temperature it would just repeat
   one number.
+- **Prompt.** A fixed system prompt instructs the model to output only one
+  integer between 1 and 100; the user prompt requests the number and carries a
+  unique `uuid4`. (The UUID is request-tracing hygiene, *not* cache-busting — at
+  temperature 1.0 every call should sample independently regardless.)
 - **Baseline.** The result is compared against a **uniform** distribution — what
   a fair generator would produce — not against human data (see *Assumptions*).
 - **Pipeline.** Four stages — `collect → clean → transform → stats`, detailed
@@ -83,29 +84,28 @@ distinctly human-shaped distribution.
 | 73 | **3.4×** | the other well-known spike |
 
 The five most-picked numbers overall — `47, 57, 72, 37, 42` — lean heavily on
-numbers ending in 7 (three of the five), the same "messy number" pull seen in
+numbers ending in 7 (three of the five), the same "number that feels random" pull seen in
 humans.
 
 ### It avoids round numbers even harder than humans
 
-Four of the five least-picked numbers are multiples of 10 (`90, 80, 70, 60`; the
-fifth is the boundary value `1`). **50 and 90 were picked exactly zero times in
-10,000 calls**, and 10 only about once. Humans avoid round numbers — gpt-4.1
-essentially refuses them.
+**All multiples of 10, except for 10 itself, were picked exactly 0 times in 10,000 calls**.
+10 was picked exactly once. Humans avoid round numbers — gpt-4.1 essentially refuses them.
 
 ### The exception: 69
 
-One number breaks the human pattern. 69 is a meme number humans *over*-pick — but
+One number breaks the human pattern. 69 is a meme number humans *over*-pick.
 gpt-4.1 **under**-picks it (0.29× expected: ~29 occurrences against ~100). The
-model inherited the "smart" meme (42) and not the crude one — human bias filtered
-through alignment. It is the most interesting wrinkle in the dataset: the model's
+model inherited the "smart" meme (42) and not the crude one. Our hypothesis is that 
+this is a product of safety guardrails during pre-training and post-training. 
+It is the most interesting aspect in the dataset: the model's
 bias is not a raw copy of human bias but a *moderated* version of it.
 
 ### Takeaway
 
 The hypothesis holds. An LLM trained on human text, asked to be random,
-reproduces human random-number bias — the pull toward 37 and 73, the meme spike
-at 42, the aversion to round numbers — with one alignment-shaped exception. The
+reproduces human random-number bias: the pull toward 37 and 73, the meme spike
+at 42, the aversion to round numbers — with one guardrail-likely exception. The
 interactive [distribution chart](https://viz.exmergo.com/share/978cf176-7996-4436-92e4-61905c0cb3c8)
 shows the full 1–100 shape.
 
