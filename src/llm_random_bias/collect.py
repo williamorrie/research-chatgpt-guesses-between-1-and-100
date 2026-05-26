@@ -1,14 +1,12 @@
-"""Stage 1 — async data collection.
+"""Stage 1 — synchronous data collection.
 
-Queries the OpenAI Responses API `TOTAL_REQUESTS` times, throttled by a
-semaphore and guarded by exponential-backoff retry. Results are appended to the
-raw CSV per batch so a crash never loses more than one in-flight batch. Every run
-also writes an audit log (`collection.log`) next to the dataset.
+Queries either local Ollama or OpenRouter `TOTAL_REQUESTS` times. Results are
+appended to the raw CSV per batch so a crash never loses more than one batch.
+Every run also writes an audit log (`collection.log`) next to the dataset.
 
 Run with:  uv run python -m llm_random_bias.collect
 """
 
-import asyncio
 import csv
 import json
 import logging
@@ -16,14 +14,10 @@ import re
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
-from openai import (
-    APIConnectionError,
-    APITimeoutError,
-    AsyncOpenAI,
-    InternalServerError,
-    RateLimitError,
-)
 from tenacity import (
     before_sleep_log,
     retry,
@@ -57,8 +51,55 @@ CSV_FIELDS = [
 
 # Transient failures worth retrying. Auth / bad-request errors are NOT listed
 # here, so they fail fast instead of burning six pointless retries.
-_RETRYABLE = (RateLimitError, APITimeoutError, APIConnectionError, InternalServerError)
+_RETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 _FIRST_INT = re.compile(r"\d+")
+
+
+class RetryableHTTPError(RuntimeError):
+    """HTTP error wrapper so tenacity can retry transient response codes."""
+
+
+_RETRYABLE = (RetryableHTTPError, TimeoutError, URLError, ConnectionError)
+
+
+def _active_model() -> str:
+    if settings.model_snapshot:
+        return settings.model_snapshot
+    if settings.provider == "ollama":
+        return settings.ollama_model
+    return settings.openrouter_model
+
+
+def _json_request(
+    url: str,
+    payload: dict,
+    *,
+    headers: dict[str, str] | None = None,
+    timeout: int = 60,
+) -> dict:
+    payload_bytes = json.dumps(payload).encode("utf-8")
+    all_headers = {"Content-Type": "application/json", **(headers or {})}
+    request = Request(url=url, data=payload_bytes, headers=all_headers, method="POST")
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        error_body = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
+        if exc.code in _RETRYABLE_STATUS_CODES:
+            raise RetryableHTTPError(f"{exc.code} {error_body}") from exc
+        raise RuntimeError(f"HTTP {exc.code}: {error_body}") from exc
+
+
+def _json_get(url: str, *, timeout: int = 30) -> dict:
+    request = Request(url=url, method="GET")
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        error_body = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
+        if exc.code in _RETRYABLE_STATUS_CODES:
+            raise RetryableHTTPError(f"{exc.code} {error_body}") from exc
+        raise RuntimeError(f"HTTP {exc.code}: {error_body}") from exc
 
 
 @retry(
@@ -68,27 +109,61 @@ _FIRST_INT = re.compile(r"\d+")
     reraise=True,
     before_sleep=before_sleep_log(logger, logging.WARNING),
 )
-async def _request_number(client: AsyncOpenAI, request_id: str) -> str:
-    """Make a single Responses API call and return the model's text output.
-
-    The model is run with `reasoning.effort` (default `none`) so a reasoning-
-    class model emits a direct answer with ~0 reasoning tokens — we measure the
-    raw output distribution, not a deliberation strategy (see SDD §2.1).
-    """
-    response = await client.responses.create(
-        model=settings.model_snapshot,
-        instructions=SYSTEM_PROMPT,
-        input=USER_PROMPT.format(request_id=request_id),
-        reasoning={"effort": settings.reasoning_effort} if settings.reasoning_effort else None,
-        temperature=settings.temperature,
-        max_output_tokens=settings.max_output_tokens,
-    )
-    if response.status == "incomplete":
-        logger.warning(
-            "incomplete response (request %s) — consider raising MAX_OUTPUT_TOKENS",
-            request_id,
+def _request_number(request_id: str) -> str:
+    """Make a single provider API call and return the model's text output."""
+    model = _active_model()
+    if settings.provider == "ollama":
+        url = f"{settings.ollama_base_url.rstrip('/')}/api/chat"
+        response = _json_request(
+            url,
+            {
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": USER_PROMPT.format(request_id=request_id)},
+                ],
+                "stream": False,
+                "options": {
+                    "temperature": settings.temperature,
+                    "num_predict": settings.max_output_tokens,
+                },
+            },
         )
-    return response.output_text or ""
+        message = response.get("message")
+        if not isinstance(message, dict):
+            raise RuntimeError("Ollama response missing message object")
+        content = message.get("content")
+        if not isinstance(content, str):
+            raise RuntimeError("Ollama response missing message.content")
+        return content
+
+    url = f"{settings.openrouter_base_url.rstrip('/')}/chat/completions"
+    response = _json_request(
+        url,
+        {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": USER_PROMPT.format(request_id=request_id)},
+            ],
+            "temperature": settings.temperature,
+            "max_tokens": settings.max_output_tokens,
+        },
+        headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
+    )
+    choices = response.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise RuntimeError("OpenRouter response missing choices")
+    first = choices[0]
+    if not isinstance(first, dict):
+        raise RuntimeError("OpenRouter response choices[0] is invalid")
+    message = first.get("message")
+    if not isinstance(message, dict):
+        raise RuntimeError("OpenRouter response missing message")
+    content = message.get("content")
+    if not isinstance(content, str):
+        raise RuntimeError("OpenRouter response missing message.content")
+    return content
 
 
 def _parse(raw: str) -> tuple[int | None, str]:
@@ -101,19 +176,18 @@ def _parse(raw: str) -> tuple[int | None, str]:
     return (value, "ok") if 1 <= value <= 100 else (None, "parse_error")
 
 
-async def _collect_one(client: AsyncOpenAI, semaphore: asyncio.Semaphore, iteration: int) -> dict:
+def _collect_one(iteration: int) -> dict:
     """Collect a single data point. Failures are recorded as rows, never raised."""
     request_id = str(uuid.uuid4())
-    async with semaphore:
-        try:
-            raw = await _request_number(client, request_id)
-            number, status = _parse(raw)
-        except Exception as exc:  # transient retries exhausted, or a hard error
-            logger.error("iteration %d failed: %s: %s", iteration, type(exc).__name__, exc)
-            raw, number, status = f"{type(exc).__name__}: {exc}", None, "api_error"
+    try:
+        raw = _request_number(request_id)
+        number, status = _parse(raw)
+    except Exception as exc:  # transient retries exhausted, or a hard error
+        logger.error("iteration %d failed: %s: %s", iteration, type(exc).__name__, exc)
+        raw, number, status = f"{type(exc).__name__}: {exc}", None, "api_error"
     return {
         "Iteration": iteration,
-        "Model": settings.model_snapshot,
+        "Model": _active_model(),
         "Timestamp": datetime.now(UTC).isoformat(),
         "UUID_Used": request_id,
         "Number_Chosen": "" if number is None else number,
@@ -141,9 +215,39 @@ def _setup_logging(log_path: Path) -> None:
     logger.setLevel(logging.INFO)
 
 
-async def _run() -> None:
-    if not settings.openai_api_key:
-        raise SystemExit("OPENAI_API_KEY is not set. Copy .env.example to .env and add your key.")
+def _preflight() -> None:
+    if settings.provider == "ollama":
+        tags_url = f"{settings.ollama_base_url.rstrip('/')}/api/tags"
+        try:
+            data = _json_get(tags_url)
+        except Exception as exc:
+            raise SystemExit(
+                "Ollama is not reachable. Start it with 'ollama serve' and ensure "
+                f"OLLAMA_BASE_URL is correct ({settings.ollama_base_url})."
+            ) from exc
+        models = data.get("models")
+        names = {
+            item.get("name")
+            for item in (models if isinstance(models, list) else [])
+            if isinstance(item, dict)
+        }
+        if _active_model() not in names:
+            raise SystemExit(
+                f"Ollama model '{_active_model()}' not found. Run: ollama pull {_active_model()}"
+            )
+        return
+
+    if not settings.openrouter_api_key:
+        raise SystemExit(
+            "OPENROUTER_API_KEY is not set. Copy .env.example to .env and add your key."
+        )
+    parsed = urlparse(settings.openrouter_base_url)
+    if parsed.scheme not in {"http", "https"}:
+        raise SystemExit("OPENROUTER_BASE_URL must start with http:// or https://")
+
+
+def _run() -> None:
+    _preflight()
 
     csv_path = settings.raw_csv_path
     if csv_path.exists():
@@ -155,48 +259,39 @@ async def _run() -> None:
 
     total = settings.total_requests
     logger.info(
-        "run start: model=%s effort=%s total=%d temperature=%s concurrency=%d batch_size=%d",
-        settings.model_snapshot,
-        settings.reasoning_effort,
+        "run start: provider=%s model=%s total=%d temperature=%s batch_size=%d",
+        settings.provider,
+        _active_model(),
         total,
         settings.temperature,
-        settings.concurrency,
         settings.batch_size,
     )
-
-    client = AsyncOpenAI(api_key=settings.openai_api_key)
-    semaphore = asyncio.Semaphore(settings.concurrency)
     status_counts: dict[str, int] = {}
 
-    try:
-        with tqdm(total=total, desc="Collecting", unit="req") as pbar:
-            for start in range(0, total, settings.batch_size):
-                end = min(start + settings.batch_size, total)
-                tasks = [_collect_one(client, semaphore, i) for i in range(start + 1, end + 1)]
-                rows = await asyncio.gather(*tasks)
-                _append_rows(csv_path, rows)
-                for row in rows:
-                    status_counts[row["Status"]] = status_counts.get(row["Status"], 0) + 1
-                pbar.update(len(rows))
-                batch_no = start // settings.batch_size + 1
-                logger.info(
-                    "batch %d done (%d rows); cumulative status=%s",
-                    batch_no,
-                    len(rows),
-                    status_counts,
-                )
-    finally:
-        await client.close()
+    with tqdm(total=total, desc="Collecting", unit="req") as pbar:
+        for start in range(0, total, settings.batch_size):
+            end = min(start + settings.batch_size, total)
+            rows = [_collect_one(i) for i in range(start + 1, end + 1)]
+            _append_rows(csv_path, rows)
+            for row in rows:
+                status_counts[row["Status"]] = status_counts.get(row["Status"], 0) + 1
+            pbar.update(len(rows))
+            batch_no = start // settings.batch_size + 1
+            logger.info(
+                "batch %d done (%d rows); cumulative status=%s",
+                batch_no,
+                len(rows),
+                status_counts,
+            )
 
     metadata = {
         "run_completed_utc": datetime.now(UTC).isoformat(),
-        "api": "responses",
-        "model_snapshot": settings.model_snapshot,
-        "reasoning_effort": settings.reasoning_effort,
+        "provider": settings.provider,
+        "api": "chat",
+        "model_snapshot": _active_model(),
         "total_requests": total,
         "temperature": settings.temperature,
         "max_output_tokens": settings.max_output_tokens,
-        "concurrency": settings.concurrency,
         "batch_size": settings.batch_size,
         "system_prompt": SYSTEM_PROMPT,
         "user_prompt_template": USER_PROMPT,
@@ -214,7 +309,7 @@ async def _run() -> None:
 
 
 def main() -> None:
-    asyncio.run(_run())
+    _run()
 
 
 if __name__ == "__main__":

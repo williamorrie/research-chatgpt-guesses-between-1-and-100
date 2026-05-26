@@ -5,6 +5,7 @@ key) are read from the environment and never written to disk by this project.
 """
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,17 +25,26 @@ class Settings(BaseSettings):
         protected_namespaces=(),
     )
 
-    # --- Secret (required only for fresh collection) ---
-    openai_api_key: str = ""
+    # --- Collection provider ---
+    provider: Literal["ollama", "openrouter"] = "ollama"
+
+    # --- Provider settings ---
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen2.5:7b"
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_model: str = "deepseek/deepseek-v4-flash:free"
 
     # --- Experiment parameters ---
-    model_snapshot: str = "gpt-4.1-2025-04-14"
-    reasoning_effort: str | None = None  # Python None for models that don't support reasoning
+    # Optional override for the provider default model.
+    model_snapshot: str = ""
     total_requests: int = 10_000
     temperature: float = 1.0
     max_output_tokens: int = 16
 
-    # --- Concurrency / rate limiting ---
+    # --- Collector execution ---
+    # `concurrency` is currently unused in the synchronous collector and kept
+    # only for backward-compatible env files.
     concurrency: int = 5
     batch_size: int = 100
 

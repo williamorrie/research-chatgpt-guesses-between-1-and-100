@@ -28,11 +28,11 @@ This experiment is an LLM-focused follow-up to two well-known explorations of *h
 Full experimental design is in the
 [SDD](docs/LLM%20Random%20Bias%20Experiment%20SDD.md); the essentials:
 
-- **Model.** `gpt-4.1` (OpenAI), called via the Responses API. It is a
-  *non-reasoning* model. It emits a direct answer rather than deliberating; what we're measuring is
-  its raw output distribution, not a reasoning strategy. The exact
-  model string is recorded in every raw-CSV row (`Model` column) and in
-  `data/raw/run_metadata.json`, so the dataset is self-describing.
+- **Model.** The committed dataset in this repo was collected with `gpt-4.1`
+  (OpenAI). The collector now also supports local Ollama and OpenRouter for
+  fresh runs. Whatever model you run is recorded in every raw-CSV row (`Model`
+  column) and in `data/raw/run_metadata.json`, so each dataset is
+  self-describing.
 - **Sample size.** N = 10,000 independent calls — enough for a chi-square
   goodness-of-fit test and per-number proportions stable to ~±0.5 pp.
 - **Sampling.** `temperature = 1.0`, so the model exercises its full sampling
@@ -54,8 +54,8 @@ This is an illustrative probe, not a definitive study. Key caveats — see the
 [SDD's Limitations section](docs/LLM%20Random%20Bias%20Experiment%20SDD.md) for
 the formal treatment:
 
-- **Single model.** Results describe `gpt-4.1` only and do not generalize to
-  other models or providers.
+- **Single model result.** The committed results describe `gpt-4.1` only and do
+  not generalize to other models or providers.
 - **"Randomness" is a sampling artifact.** The model is not a random number
   generator; it samples a learned token distribution. We characterize that
   distribution — we do not claim the model is *trying* to be random.
@@ -140,13 +140,23 @@ uv run python -m llm_random_bias.transform
 uv run python -m llm_random_bias.stats
 ```
 
-## Path 2 — Fresh data collection (needs an OpenAI API key)
+## Path 2 — Fresh data collection (Ollama or OpenRouter)
 
 ```sh
-cp .env.example .env          # then edit .env and add your OPENAI_API_KEY
+cp .env.example .env
 uv run python -m llm_random_bias.collect
 # then run clean / transform / stats as in Path 1
 ```
+
+Set `PROVIDER=ollama` (default) for local collection:
+
+```sh
+ollama serve
+ollama pull qwen2.5:7b
+```
+
+Set `PROVIDER=openrouter` to collect via OpenRouter, then add your
+`OPENROUTER_API_KEY` in `.env`.
 
 **Cost & runtime:** ~10,000 short calls to `gpt-4.1` cost roughly US$2 and
 finish in a few minutes at the default concurrency. The collector refuses to
